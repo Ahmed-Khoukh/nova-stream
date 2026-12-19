@@ -445,16 +445,17 @@ class _ProductionPlayerScreenState extends State<ProductionPlayerScreen> with Wi
         Media(_activeStreamUrl, httpHeaders: _activeHttpHeaders),
       );
       if (!mounted || epoch != _openEpoch) return;
-      _isSwitchingSource = false;
-      if (_isPlaying && _duration > Duration.zero) {
-        _tryFallbackResumeIfNeeded();
-      }
       if (_activeAudioType == StreamAudioType.dubbed) {
         await _player.setSubtitleTrack(SubtitleTrack.no());
       } else if (_activeSubtitleUrl != null && _activeSubtitleUrl!.isNotEmpty) {
         await _player.setSubtitleTrack(
           SubtitleTrack.uri(_activeSubtitleUrl!, title: 'Arabic (Online)', language: 'ara'),
         );
+      }
+      if (!mounted || epoch != _openEpoch) return;
+      _isSwitchingSource = false;
+      if (_isPlaying && _duration > Duration.zero) {
+        _tryFallbackResumeIfNeeded();
       }
     } catch (e) {
       if (epoch == _openEpoch) _isSwitchingSource = false;
@@ -596,6 +597,12 @@ class _ProductionPlayerScreenState extends State<ProductionPlayerScreen> with Wi
       _reconnectTimer?.cancel();
       _reconnectTimer = Timer(Duration(seconds: delaySeconds), () {
         if (mounted) {
+          _pendingResumeSeconds = resolveSwitchResumeSeconds(
+            isLive: widget.isLive,
+            currentPositionSeconds: _positionNotifier.value.inSeconds,
+            pendingResumeSeconds: _pendingResumeSeconds,
+          );
+          _didAttemptInitialResume = false;
           unawaited(_reopenCurrentStream());
         }
       });
@@ -680,6 +687,12 @@ class _ProductionPlayerScreenState extends State<ProductionPlayerScreen> with Wi
   }
 
   void _manualRetry() {
+    _pendingResumeSeconds = resolveSwitchResumeSeconds(
+      isLive: widget.isLive,
+      currentPositionSeconds: _positionNotifier.value.inSeconds,
+      pendingResumeSeconds: _pendingResumeSeconds,
+    );
+    _didAttemptInitialResume = false;
     setState(() {
       _retryCount = 0;
       _hasFatalError = false;
