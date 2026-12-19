@@ -122,6 +122,8 @@ class _ProductionPlayerScreenState extends State<ProductionPlayerScreen> with Wi
   Timer? _progressSaveTimer;
   int? _pendingResumeSeconds;
   bool _didAttemptInitialResume = false;
+  bool _isSwitchingSource = false;
+  int _openEpoch = 0;
   CancelToken? _serverSearchCancelToken;
   CancelToken? _magnetSwitchCancelToken;
 
@@ -178,7 +180,7 @@ class _ProductionPlayerScreenState extends State<ProductionPlayerScreen> with Wi
         title: 'NovaStream Cinema Player',
         bufferSize: _isLocalTorrServerUrl(_activeStreamUrl)
             ? 8 * 1024 * 1024
-            : 24 * 1024 * 1024,
+            : 12 * 1024 * 1024,
       ),
     );
 
@@ -234,11 +236,11 @@ class _ProductionPlayerScreenState extends State<ProductionPlayerScreen> with Wi
 
     _subscriptions.add(
       _player.stream.position.listen((pos) {
-        if (mounted) {
-          _positionNotifier.value = pos;
-          if (_pendingResumeSeconds != null && pos.inSeconds >= _pendingResumeSeconds! - 15) {
-            _pendingResumeSeconds = null;
-          }
+        if (!mounted || _isSwitchingSource) return;
+        _positionNotifier.value = pos;
+        final target = _pendingResumeSeconds;
+        if (_didAttemptInitialResume && target != null && (pos.inSeconds - target).abs() <= 15) {
+          _pendingResumeSeconds = null;
         }
       }),
     );
@@ -350,19 +352,29 @@ class _ProductionPlayerScreenState extends State<ProductionPlayerScreen> with Wi
   }
 
   void _tryFallbackResumeIfNeeded() {
-    if (widget.isLive || _didAttemptInitialResume || _pendingResumeSeconds == null) return;
-    final target = _pendingResumeSeconds!;
-    if (_duration.inSeconds <= target + 15) return;
-    if (_positionNotifier.value.inSeconds >= target - 15) {
-      _pendingResumeSeconds = null;
+    if (widget.isLive ||
+        _isSwitchingSource ||
+        !_isPlaying ||
+        _didAttemptInitialResume ||
+        _pendingResumeSeconds == null) {
       return;
     }
+    final target = _pendingResumeSeconds!;
+    if (_duration.inSeconds <= target + 5) return;
     _didAttemptInitialResume = true;
-    Future.delayed(const Duration(milliseconds: 350), () {
-      if (!mounted || _pendingResumeSeconds == null) return;
-      if (_positionNotifier.value.inSeconds < 10) {
-        unawaited(_player.seek(Duration(seconds: target)));
-      }
+    final epoch = _openEpoch;
+    Future.delayed(const Duration(milliseconds: 450), () {
+      if (!mounted || epoch != _openEpoch || _pendingResumeSeconds == null) return;
+      final targetDuration = Duration(seconds: target);
+      unawaited(_player.seek(targetDuration));
+      _showTransientBanner('Resuming from ${_formatDuration(targetDuration)}');
+      Future.delayed(const Duration(milliseconds: 1200), () {
+        if (!mounted || epoch != _openEpoch || _pendingResumeSeconds != target) return;
+        if (_positionNotifier.value.inSeconds < 10) {
+          unawaited(_player.seek(targetDuration));
+        }
+        _pendingResumeSeconds = null;
+      });
     });
   }
 
@@ -427,16 +439,15 @@ class _ProductionPlayerScreenState extends State<ProductionPlayerScreen> with Wi
   }
 
   Future<void> _reopenCurrentStream() async {
+    final epoch = ++_openEpoch;
     try {
-      final resumeStart = (!widget.isLive && _pendingResumeSeconds != null && _pendingResumeSeconds! > 10)
-          ? Duration(seconds: _pendingResumeSeconds!)
-          : null;
       await _player.open(
-        Media(_activeStreamUrl, httpHeaders: _activeHttpHeaders, start: resumeStart),
+        Media(_activeStreamUrl, httpHeaders: _activeHttpHeaders),
       );
-      if (!mounted) return;
-      if (resumeStart != null) {
-        _showTransientBanner('Resuming from ${_formatDuration(resumeStart)}');
+      if (!mounted || epoch != _openEpoch) return;
+      _isSwitchingSource = false;
+      if (_isPlaying && _duration > Duration.zero) {
+        _tryFallbackResumeIfNeeded();
       }
       if (_activeAudioType == StreamAudioType.dubbed) {
         await _player.setSubtitleTrack(SubtitleTrack.no());
@@ -446,6 +457,7 @@ class _ProductionPlayerScreenState extends State<ProductionPlayerScreen> with Wi
         );
       }
     } catch (e) {
+      if (epoch == _openEpoch) _isSwitchingSource = false;
       debugPrint('[NovaPlayer] Error reopening stream: $e');
     }
   }
@@ -544,10 +556,14 @@ class _ProductionPlayerScreenState extends State<ProductionPlayerScreen> with Wi
     final sanitizedUrl = sanitizeStreamUrl(source.url);
     final headers = buildPlaybackHeaders(source.headers, sanitizedUrl);
     if (_activeStreamUrl == sanitizedUrl) return;
-    if (!widget.isLive && _positionNotifier.value.inSeconds > 10) {
-      _pendingResumeSeconds = _positionNotifier.value.inSeconds;
-      _didAttemptInitialResume = false;
-    }
+    _pendingResumeSeconds = resolveSwitchResumeSeconds(
+      isLive: widget.isLive,
+      currentPositionSeconds: _positionNotifier.value.inSeconds,
+      pendingResumeSeconds: _pendingResumeSeconds,
+    );
+    _didAttemptInitialResume = false;
+    _isSwitchingSource = true;
+    _positionNotifier.value = Duration.zero;
     if (!_isLocalTorrServerUrl(sanitizedUrl)) {
       unawaited(_removeActiveTorrServerIfAny());
     }
@@ -555,6 +571,9 @@ class _ProductionPlayerScreenState extends State<ProductionPlayerScreen> with Wi
     setState(() {
       _activeStreamUrl = sanitizedUrl;
       _activeHttpHeaders = headers;
+      _duration = Duration.zero;
+      _isPlaying = false;
+      _isBuffering = true;
       _retryCount = 0;
       _hasFatalError = false;
       _audioTrackAutoSelected = false;
@@ -784,12 +803,24 @@ class _ProductionPlayerScreenState extends State<ProductionPlayerScreen> with Wi
   }
 
   Future<void> _configureMpvSeekCache() async {
-    try {
-      final dynamic platform = _player.platform;
-      await platform?.setProperty('cache-on-disk', 'no');
-      await platform?.setProperty('hr-seek', 'no');
-      await platform?.setProperty('hr-seek-framedrop', 'yes');
-    } catch (_) {}
+    final dynamic platform = _player.platform;
+    if (platform == null) return;
+    const props = {
+      'cache-on-disk': 'no',
+      'hr-seek': 'no',
+      'hr-seek-framedrop': 'yes',
+      'hwdec': 'mediacodec,mediacodec-copy,auto-safe',
+      'framedrop': 'vo',
+      'vd-lavc-fast': 'yes',
+      'scale': 'bilinear',
+      'video-sync': 'audio',
+      'demuxer-readahead-secs': '15',
+    };
+    for (final entry in props.entries) {
+      try {
+        await platform.setProperty(entry.key, entry.value);
+      } catch (_) {}
+    }
   }
 
   void _seekBy(int seconds) {

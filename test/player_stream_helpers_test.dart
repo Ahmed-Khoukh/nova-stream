@@ -215,4 +215,41 @@ void main() {
       expect(await loadSubtitleFontSize(directory: tempDir), minSubtitleFontSize);
     });
   });
+
+  group('resolveSwitchResumeSeconds', () {
+    test('handles live, active playback, rapid double-switch, and early switch', () {
+      expect(
+        resolveSwitchResumeSeconds(
+          isLive: true,
+          currentPositionSeconds: 1500,
+          pendingResumeSeconds: 1200,
+        ),
+        isNull,
+      );
+      expect(
+        resolveSwitchResumeSeconds(
+          isLive: false,
+          currentPositionSeconds: 1500,
+          pendingResumeSeconds: 600,
+        ),
+        1500,
+      );
+      expect(
+        resolveSwitchResumeSeconds(
+          isLive: false,
+          currentPositionSeconds: 0,
+          pendingResumeSeconds: 1500,
+        ),
+        1500,
+      );
+      expect(
+        resolveSwitchResumeSeconds(
+          isLive: false,
+          currentPositionSeconds: 5,
+          pendingResumeSeconds: 10,
+        ),
+        isNull,
+      );
+    });
+  });
 }

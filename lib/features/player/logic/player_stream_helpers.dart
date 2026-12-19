@@ -62,6 +62,19 @@ String streamSourceDedupKey(StreamSource source) {
   return '${normalizedStreamHost(source.url)}|${source.audioType.name}|${source.quality.toLowerCase()}';
 }
 
+int? resolveSwitchResumeSeconds({
+  required bool isLive,
+  required int currentPositionSeconds,
+  required int? pendingResumeSeconds,
+}) {
+  if (isLive) return null;
+  if (currentPositionSeconds > 10) return currentPositionSeconds;
+  if (pendingResumeSeconds != null && pendingResumeSeconds > 10) {
+    return pendingResumeSeconds;
+  }
+  return null;
+}
+
 bool isTorrServerStreamUrl(String url, {String? configuredBaseUrl}) {
   final uri = Uri.tryParse(url);
   if (uri == null || !uri.path.contains('/stream')) return false;
