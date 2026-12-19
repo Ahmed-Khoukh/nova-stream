@@ -261,13 +261,14 @@ class _DashboardViewState extends State<_DashboardView> {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: AppColors.primary.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(10),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Image.asset(
+                            'assets/icon/app_icon.png',
+                            width: 40,
+                            height: 40,
+                            fit: BoxFit.cover,
                           ),
-                          child: const Icon(Icons.live_tv, color: AppColors.primary, size: 24),
                         ),
                         const SizedBox(width: 12),
                         Flexible(

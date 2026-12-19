@@ -252,13 +252,14 @@ class _TvNavigationShellState extends State<TvNavigationShell> {
                                 child: Row(
                                   mainAxisAlignment: showLabels ? MainAxisAlignment.start : MainAxisAlignment.center,
                                   children: [
-                                    Container(
-                                      padding: const EdgeInsets.all(8),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.primary.withValues(alpha: 0.18),
-                                        borderRadius: BorderRadius.circular(10),
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(10),
+                                      child: Image.asset(
+                                        'assets/icon/app_icon.png',
+                                        width: 38,
+                                        height: 38,
+                                        fit: BoxFit.cover,
                                       ),
-                                      child: const Icon(Icons.live_tv, color: AppColors.primary, size: 22),
                                     ),
                                     if (showLabels) ...[
                                       const SizedBox(width: 10),

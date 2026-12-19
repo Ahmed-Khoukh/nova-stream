@@ -125,16 +125,18 @@ class _ConnectScreenState extends State<ConnectScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Container(
-                            padding: const EdgeInsets.all(12),
+                            width: 60,
+                            height: 60,
                             decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(color: AppColors.primary, width: 1.5),
                             ),
-                            child: const Icon(
-                              Icons.live_tv,
-                              size: 36,
-                              color: AppColors.primary,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(14.5),
+                              child: Image.asset(
+                                'assets/icon/app_icon.png',
+                                fit: BoxFit.cover,
+                              ),
                             ),
                           ),
                           const SizedBox(width: 16),
