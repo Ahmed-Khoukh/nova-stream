@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../core/di/service_locator.dart';
 import '../core/theme/app_colors.dart';
+import '../core/widgets/app_update_dialog.dart';
 import '../core/widgets/tv_focusable.dart';
 import '../features/onboarding/domain/models/playlist_source.dart';
 import '../features/onboarding/logic/auth_cubit.dart';
@@ -47,6 +49,7 @@ class _TvNavigationShellState extends State<TvNavigationShell> {
   static const double _collapsedWidth = 76.0;
   bool _railExpanded = false;
   int _navNonce = 0;
+  bool _hasCheckedUpdate = false;
 
   final FocusScopeNode _railScopeNode = FocusScopeNode(debugLabel: 'TvNavRail');
   final FocusNode _contentFocusNode = FocusNode(
@@ -59,9 +62,25 @@ class _TvNavigationShellState extends State<TvNavigationShell> {
     'movies': FocusNode(debugLabel: 'TvNav_movies'),
     'series': FocusNode(debugLabel: 'TvNav_series'),
     'free': FocusNode(debugLabel: 'TvNav_free'),
+    'updates': FocusNode(debugLabel: 'TvNav_updates'),
     'playlist': FocusNode(debugLabel: 'TvNav_playlist'),
   };
   FocusNode? _lastContentFocusNode;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkUpdateSilently());
+  }
+
+  Future<void> _checkUpdateSilently() async {
+    if (_hasCheckedUpdate || !mounted) return;
+    _hasCheckedUpdate = true;
+    final update = await ServiceLocator.instance.appUpdateService.checkForUpdate(silent: true);
+    if (update != null && mounted) {
+      await showAppUpdateDialog(context, update);
+    }
+  }
 
   @override
   void dispose() {
@@ -332,6 +351,15 @@ class _TvNavigationShellState extends State<TvNavigationShell> {
                                 ),
                               ],
                               const Spacer(),
+                              _RailNavItem(
+                                focusNode: _railItemNodes['updates'],
+                                icon: Icons.system_update_rounded,
+                                label: 'Updates',
+                                isActive: false,
+                                expanded: showLabels,
+                                onPressed: () => checkAndShowUpdateDialog(context),
+                              ),
+                              const SizedBox(height: 8),
                               _RailNavItem(
                                 focusNode: _railItemNodes['playlist'],
                                 icon: Icons.swap_horiz_rounded,

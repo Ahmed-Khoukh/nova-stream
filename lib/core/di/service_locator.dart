@@ -1,6 +1,7 @@
 import '../database/app_database.dart';
 import '../network/api_client.dart';
 import '../security/session_vault.dart';
+import '../services/app_update_service.dart';
 import '../../features/onboarding/data/repositories/playlist_repository.dart';
 import '../../features/onboarding/data/sources/xtream_service.dart';
 import '../../features/onboarding/domain/repositories/i_playlist_repository.dart';
@@ -45,6 +46,7 @@ class ServiceLocator {
       HeadlessStreamSniffer(healthChecker: streamHealthChecker);
   late final TorrServerStreamProvider torrServerProvider =
       TorrServerStreamProvider(customTmdbService: tmdbService);
+  final AppUpdateService appUpdateService = AppUpdateService();
 
   bool _isInitialized = false;
   bool get isInitialized => _isInitialized;

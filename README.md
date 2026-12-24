@@ -6,7 +6,7 @@
 
 **Fast, D-Pad-ready IPTV & streaming player built with Flutter and `libmpv` for Android TV and mobile.**
 
-[![Version](https://img.shields.io/badge/version-1.0.1-6366F1?style=flat-square)](https://github.com/Ahmed-Khoukh/nova-stream/releases)
+[![Version](https://img.shields.io/badge/version-1.0.2-6366F1?style=flat-square)](https://github.com/Ahmed-Khoukh/nova-stream/releases)
 [![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?style=flat-square&logo=flutter&logoColor=white)](https://flutter.dev)
 [![Platform](https://img.shields.io/badge/platform-Android%20%7C%20Android%20TV%20%7C%20Windows-14161D?style=flat-square)](#download--install)
 

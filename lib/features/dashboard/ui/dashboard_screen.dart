@@ -5,6 +5,7 @@ import 'package:nova_iptv/app/tv_navigation_shell.dart';
 import 'package:nova_iptv/core/database/app_database.dart';
 import 'package:nova_iptv/core/di/service_locator.dart';
 import 'package:nova_iptv/core/theme/app_colors.dart';
+import 'package:nova_iptv/core/widgets/app_update_dialog.dart';
 import 'package:nova_iptv/core/widgets/tv_focusable.dart';
 import 'package:nova_iptv/features/onboarding/data/sources/xtream_service.dart';
 import 'package:nova_iptv/features/onboarding/domain/models/playlist_source.dart';
@@ -318,6 +319,13 @@ class _DashboardViewState extends State<_DashboardView> {
                       runSpacing: 8,
                       children: [
                         ...sessionActions,
+                        TvFocusable(
+                          onPressed: () => checkAndShowUpdateDialog(context),
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                            child: Icon(Icons.system_update_rounded, size: 18, color: Colors.white),
+                          ),
+                        ),
                         TvFocusable(
                           onPressed: () => context.push('/connect'),
                           child: const Padding(
